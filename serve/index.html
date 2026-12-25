@@ -365,7 +365,7 @@
     hotspots = [];
     const exits = room.exits || [];
     const dirPos = {
-      north: [240, 40, 44, 26, "up"], south: [240, 138, 60, 18, "down"], east: [430, 76, 44, 24, "right"], west: [10, 76, 44, 24, "left"],
+      north: [240, 40, 44, 26, "up"], south: [240, 122, 56, 16, "down"], east: [430, 76, 44, 24, "right"], west: [10, 76, 44, 24, "left"],
       up: [196, 52, 40, 16, "up"], down: [244, 52, 40, 16, "down"]
     };
     const named = exits.filter(e => !dirPos[e.dir]);
@@ -632,10 +632,11 @@
   function toggleMap() { $("#mapov").classList.toggle("show"); }
 
   // ------------------------------------------------------------ title + keys
-  const savedName = localStorage.getItem("vale-name") || "";
-  const savedServer = localStorage.getItem("vale-server") || "";
+  const qs = new URLSearchParams(location.search);
+  const savedName = localStorage.getItem("vale-name") || qs.get("name") || "";
+  const savedServer = qs.get("server") || localStorage.getItem("vale-server") || "";
   $("#t-name").value = savedName;
-  $("#t-server").value = savedServer || (location.protocol === "https:" ? "" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  $("#t-server").value = savedServer || (location.protocol === "https:" ? "" : `ws://${location.host || "localhost:4000"}/ws`);
   if (!savedServer && location.protocol === "https:") $("#t-server").placeholder = "wss://your-tunnel.trycloudflare.com/ws";
 
   function enter() {
