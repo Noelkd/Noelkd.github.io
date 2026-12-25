@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Vale of Greywater</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --stone: #2a2620; --stone2: #3a342a; --stone3: #1a1713; --parch: #d8c79a; --parch2: #b8a472;
+    --gold: #d9a62e; --gold2: #8a6a1e; --ink: #0c0b09; --blood: #a33025; --steel: #7f9bb5; --moss: #7fa05a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #070605; overflow: hidden;
+    font-family: "VT323", ui-monospace, monospace; color: var(--parch); }
+  #stage { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background:
+    radial-gradient(ellipse at center, #15120d 0%, #060504 70%); }
+  #screen { width: 960px; height: 620px; position: relative; transform-origin: center center;
+    background: #0e0c09; border: 2px solid #4a3f2c; box-shadow: 0 0 0 2px #0a0806, 0 0 0 4px #6b5730, 0 20px 60px #000; }
+  /* viewport */
+  #view-wrap { position: relative; height: 300px; overflow: hidden; border-bottom: 2px solid #4a3f2c; background: #000; }
+  #view { width: 960px; height: 330px; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #view-wrap::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 1px, transparent 1px 3px),
+                radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+  /* hud */
+  #hud { height: 36px; display: flex; align-items: center; gap: 14px; padding: 0 12px;
+    background: linear-gradient(180deg, #3a3325, #1e1a13); border-bottom: 2px solid #4a3f2c; font-size: 20px; line-height: 1; }
+  #compass { color: var(--gold); letter-spacing: 4px; font-size: 19px; white-space: nowrap; text-shadow: 0 1px 0 #000; }
+  #compass b { color: #fff2c9; }
+  #roomname { font-family: Cinzel, Georgia, serif; font-weight: 700; font-size: 15px; letter-spacing: .12em; color: var(--gold); text-transform: uppercase; white-space: nowrap; }
+  #clock { color: var(--parch2); font-size: 19px; white-space: nowrap; }
+  #hpwrap { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 18px; white-space: nowrap; }
+  #hpbar { width: 120px; height: 12px; border: 1px solid #6b5730; background: #1a120c; position: relative; }
+  #hpfill { position: absolute; inset: 1px; width: 100%; background: linear-gradient(180deg, #d0503c, #7c1f17); }
+  #whoami { color: var(--parch); font-size: 18px; }
+  /* main */
+  #main { height: 194px; display: flex; border-bottom: 2px solid #4a3f2c; }
+  #log { flex: 1; overflow-y: auto; padding: 8px 12px; font-size: 19px; line-height: 1.18; white-space: pre-wrap; word-break: break-word;
+    background: #0b0a08; scrollbar-width: thin; scrollbar-color: #5a4a2c #0b0a08; }
+  #log .line { margin: 0 0 1px; text-shadow: 0 1px 0 #000; }
+  .room { color: #e9dcb8; }
+  .say { color: #9cc2e6; }
+  .ambient { color: #8d8264; font-style: italic; }
+  .error { color: #e0664f; }
+  .info { color: var(--gold); }
+  .move { color: #9dbb78; }
+  .echo { color: #6f6347; }
+  #side { width: 300px; border-left: 2px solid #4a3f2c; background: linear-gradient(180deg, #2d271d, #1a1610);
+    padding: 8px 10px; overflow-y: auto; font-size: 17px; line-height: 1.2; }
+  #side h3 { margin: 0 0 3px; font-family: Cinzel, Georgia, serif; font-size: 11px; letter-spacing: .16em; color: var(--gold); text-transform: uppercase; font-weight: 700; }
+  #side .sec { margin-bottom: 8px; }
+  #side ul { margin: 0; padding: 0; list-style: none; }
+  #side li { color: var(--parch); }
+  #side li .k { color: var(--parch2); font-size: 15px; }
+  #side li.agent .n { color: #e2b54c; }
+  #side li.human .n { color: #9cc2e6; }
+  #side .empty { color: #6f6347; }
+  /* buttons + input */
+  #bar { height: 32px; display: flex; gap: 3px; padding: 4px 8px; background: #241f17; border-bottom: 2px solid #4a3f2c; }
+  #bar button { flex: 1; background: linear-gradient(180deg, #4a3f2c, #2b251a); color: var(--parch); border: 1px solid #6b5730; border-bottom-color: #1a1510; border-right-color: #1a1510;
+    font-family: Cinzel, Georgia, serif; font-size: 10px; letter-spacing: .08em; font-weight: 700; cursor: pointer; text-transform: uppercase; padding: 0; }
+  #bar button:hover { background: linear-gradient(180deg, #63512f, #3a3122); color: #fff3cf; }
+  #bar button:active { transform: translateY(1px); }
+  #inputrow { height: 32px; display: flex; align-items: center; background: #0b0a08; }
+  #prompt { color: var(--gold); padding: 0 8px 0 12px; font-size: 21px; }
+  #cmd { flex: 1; background: transparent; border: 0; outline: none; color: #f0e6c8; font-family: "VT323", monospace; font-size: 21px; padding: 2px 8px 0 0; caret-color: var(--gold); }
+  #conn { font-size: 16px; color: #8d8264; padding: 0 12px; white-space: nowrap; }
+  #conn.on { color: #9dbb78; }
+  #conn.off { color: #e0664f; }
+  /* title */
+  #title { position: absolute; inset: 0; z-index: 20; background:
+      radial-gradient(ellipse at 50% 30%, #2a2216 0%, #0c0a07 60%, #050403 100%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; }
+  #title h1 { font-family: Cinzel, Georgia, serif; font-weight: 800; font-size: 40px; letter-spacing: .16em; color: var(--gold);
+    margin: 0 0 4px; text-transform: uppercase; text-shadow: 0 2px 0 #000, 0 0 30px rgba(217,166,46,.25); }
+  #title .sub { color: var(--parch2); font-size: 20px; letter-spacing: .3em; text-transform: uppercase; margin-bottom: 26px; }
+  #title .row { display: flex; gap: 8px; margin-bottom: 10px; width: 100%; max-width: 520px; }
+  #title input { flex: 1; background: #120f0b; border: 1px solid #6b5730; color: #f0e6c8; font-family: "VT323", monospace; font-size: 22px; padding: 8px 12px; outline: none; }
+  #title input:focus { border-color: var(--gold); }
+  #title button { background: linear-gradient(180deg, #6b5327, #3b2d14); border: 1px solid #a8863a; color: #ffeab5; font-family: Cinzel, serif;
+    font-weight: 800; letter-spacing: .12em; font-size: 14px; padding: 8px 22px; cursor: pointer; text-transform: uppercase; }
+  #title button:hover { background: linear-gradient(180deg, #8a6c33, #4c3a1a); }
+  #title .note { margin-top: 16px; color: #8d8264; font-size: 17px; line-height: 1.35; max-width: 560px; }
+  #title .note code { color: #c9b37c; }
+  #title .lbl { align-self: flex-start; font-size: 16px; color: #8d8264; margin: 0 0 2px 2px; letter-spacing: .08em; }
+  #title .col { width: 100%; max-width: 520px; display: flex; flex-direction: column; text-align: left; }
+  /* map overlay */
+  #mapov { position: absolute; inset: 0; z-index: 15; display: none; align-items: center; justify-content: center; background: rgba(5,4,3,.86); }
+  #mapov.show { display: flex; }
+  #mapbox { width: 760px; max-width: 94%; background: #d8c79a; color: #2a2012; border: 3px solid #6b5730; box-shadow: 0 0 0 6px #1a1510, 0 20px 60px #000; padding: 16px 18px 12px; }
+  #mapbox h2 { font-family: Cinzel, Georgia, serif; text-align: center; letter-spacing: .2em; margin: 0 0 10px; font-size: 20px; color: #3a2b12; }
+  #mapgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .mcell { border: 1px solid #8a7444; background: #cdb987; min-height: 74px; padding: 6px; font-size: 19px; line-height: 1.05; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #3a2b12; }
+  .mcell.here { background: #e8d5a2; border: 2px solid #8a2f22; color: #5a1a12; font-weight: bold; }
+  .mcell.empty { background: transparent; border: 1px dashed #a08a5a; color: #a08a5a; }
+  #mapbox .legend { margin-top: 10px; text-align: center; font-size: 17px; color: #5a4a2c; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="screen">
+    <div id="view-wrap"><canvas id="view" width="480" height="165"></canvas></div>
+    <div id="hud">
+      <span id="compass"><b>N</b> · E · S · W</span>
+      <span id="roomname">—</span>
+      <span id="clock">Day 1 · 08:00</span>
+      <span id="hpwrap"><span id="whoami">—</span><span id="hpbar"><span id="hpfill"></span></span><span id="hptext">100</span></span>
+    </div>
+    <div id="main">
+      <div id="log"></div>
+      <div id="side">
+        <div class="sec"><h3>Pack</h3><ul id="inv"><li class="empty">—</li></ul></div>
+        <div class="sec"><h3>Here</h3><ul id="here"><li class="empty">—</li></ul></div>
+        <div class="sec"><h3>Online</h3><ul id="who"><li class="empty">—</li></ul></div>
+      </div>
+    </div>
+    <div id="bar"></div>
+    <div id="inputrow">
+      <span id="prompt">&gt;</span>
+      <input id="cmd" autocomplete="off" spellcheck="false" placeholder="speak, or type a command… (help)" disabled>
+      <span id="conn" class="off">offline</span>
+    </div>
+
+    <div id="mapov">
+      <div id="mapbox">
+        <h2>The Vale of Greywater</h2>
+        <div id="mapgrid"></div>
+        <div class="legend">Click a road? No — walk it. Press M or Esc to close.</div>
+      </div>
+    </div>
+
+    <div id="title">
+      <h1>The Vale of Greywater</h1>
+      <div class="sub">a small empty world · 2 second tick</div>
+      <div class="col">
+        <div class="lbl">YOUR NAME</div>
+        <div class="row"><input id="t-name" maxlength="20" placeholder="Aria" autocomplete="off" spellcheck="false"></div>
+        <div class="lbl">SERVER &nbsp;(ws://localhost:4000/ws on this PC · wss://… for the tunnel)</div>
+        <div class="row"><input id="t-server" placeholder="wss://your-tunnel.trycloudflare.com/ws" autocomplete="off" spellcheck="false"><button id="t-go">Enter</button></div>
+      </div>
+      <div class="note">No NPCs live here. Every inhabitant is a human or an <b>agent</b> — connect one to the same WebSocket with <code>{"type":"hello","name":"…","kind":"agent"}</code>.<br>Protocol notes: <a href="protocol.md" style="color:#c9b37c">protocol.md</a></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+  const W = 480, H = 165;
+  const cv = document.getElementById("view");
+  const ctx = cv.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+
+  const $ = (s) => document.querySelector(s);
+  const screen = $("#screen");
+  function fit() {
+    const s = Math.min(window.innerWidth / 964, window.innerHeight / 624);
+    screen.style.transform = `scale(${s})`;
+  }
+  window.addEventListener("resize", fit);
+  fit();
+
+  // ------------------------------------------------------------ state
+  let ws = null, name = "", joined = false, mapData = null, state = null;
+  let tickNo = 0, day = 1, clockStr = "08:00";
+  let history = [], hi = 0, retryHello = 0, reconnectTimer = null, frame = 0;
+  let hotspots = [];   // canvas click regions for exits
+
+  const THEMES = {
+    eldermere: "town", saltmere: "town", eldermere_market: "market", eldermere_tavern: "tavern",
+    eldermere_castle: "castle", sunken_barrow: "dungeon", barrow_depths: "dungeon",
+    whisperwood: "forest", ashen_peaks: "mountain", hollow_hills: "hills", old_watchtower: "tower",
+    lake_greywater: "lake", mistfen: "marsh", saltmere_docks: "docks", kings_road: "road",
+    ashen_moor: "moor", salt_flats: "flats"
+  };
+
+  const PAL = {
+    sky: ["#1c2534", "#3d4a5c"], town: ["#27313f", "#4a5566"], forest: ["#16241c", "#2e4634"],
+    mountain: ["#23262e", "#555a62"], lake: ["#253343", "#5c6f80"], moor: ["#2a2a2a", "#4d4a42"],
+    flats: ["#5a626a", "#9aa1a5"], marsh: ["#1f2a26", "#3d4f47"], castle: ["#17161a", "#2c2a30"],
+    tavern: ["#1e1710", "#3a2c1c"], dungeon: ["#0d0c0f", "#1d1a22"], market: ["#2a2a34", "#4a4a56"],
+    docks: ["#1f2a33", "#3d4e5c"], road: ["#242a30", "#4b5158"], hills: ["#1f2a22", "#3d4a3a"],
+    tower: ["#1b2028", "#3a4550"]
+  };
+  const OUTDOOR = new Set(["town","market","forest","mountain","lake","moor","flats","marsh","docks","road","hills","tower"]);
+
+  function px(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+  function txt(s, x, y, c, size = 9, align = "left", font = "VT323, monospace") {
+    ctx.font = `${size}px ${font}`;
+    ctx.textAlign = align;
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#000";
+    ctx.fillText(s, x + 1, y + 1);
+    ctx.fillStyle = c;
+    ctx.fillText(s, x, y);
+  }
+  function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function rnd(seed) { let x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
+
+  // ------------------------------------------------------------ drawing: world
+  function drawBg(theme) {
+    const sky = PAL[theme] || PAL.town;
+    const grad = ctx.createLinearGradient(0, 0, 0, 92);
+    grad.addColorStop(0, sky[0]); grad.addColorStop(1, sky[1]);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, 92);
+    // horizon glow
+    const g2 = ctx.createLinearGradient(0, 60, 0, 92);
+    g2.addColorStop(0, "rgba(255,220,150,0)"); g2.addColorStop(1, "rgba(255,220,150,.10)");
+    ctx.fillStyle = g2; ctx.fillRect(0, 60, W, 32);
+  }
+
+  function drawGround(theme, seed) {
+    const g = ctx.createLinearGradient(0, 92, 0, H);
+    const cols = {
+      town: ["#2a241c", "#191510"], market: ["#2c2822", "#191612"], forest: ["#1a2a18", "#0f1a0e"],
+      mountain: ["#26282c", "#15161a"], lake: ["#1f3345", "#0e1a26"], moor: ["#2c2a22", "#17150f"],
+      flats: ["#8b9296", "#5c6468"], marsh: ["#1c2822", "#0e1512"], castle: ["#1c1a18", "#0f0e0d"],
+      tavern: ["#241b12", "#120d08"], dungeon: ["#1a181c", "#0b0a0d"], docks: ["#252220", "#121110"],
+      road: ["#2e2c26", "#191712"], hills: ["#1f2c1e", "#101a10"], tower: ["#2a2c2e", "#15161a"]
+    }[theme] || ["#2a241c", "#191510"];
+    const gr = ctx.createLinearGradient(0, 92, 0, H);
+    gr.addColorStop(0, cols[0]); gr.addColorStop(1, cols[1]);
+    ctx.fillStyle = gr; ctx.fillRect(0, 92, W, H - 92);
+    // path / tiles
+    if (theme === "road") {
+      ctx.fillStyle = "#4a443a";
+      ctx.beginPath(); ctx.moveTo(222, 92); ctx.lineTo(258, 92); ctx.lineTo(330, H); ctx.lineTo(150, H); ctx.closePath(); ctx.fill();
+      for (let i = 0; i < 9; i++) {
+        const t = i / 9, y = 96 + t * 66, w = 6 + t * 22;
+        px(240 - w / 2, y, w, 1, "#6a6252");
+      }
+    }
+    if (theme === "dungeon" || theme === "castle" || theme === "tavern") {
+      for (let i = 0; i < 7; i++) {
+        const y = 100 + i * 10;
+        px(0, y, W, 1, "rgba(0,0,0,.35)");
+      }
+      for (let i = -6; i <= 6; i++) {
+        ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.beginPath();
+        ctx.moveTo(240 + i * 22, 96); ctx.lineTo(240 + i * 74, H); ctx.stroke();
+      }
+    }
+    if (theme === "lake" || theme === "marsh") {
+      for (let i = 0; i < 14; i++) {
+        const y = 100 + i * 5;
+        const off = Math.sin(frame * 0.04 + i) * 10;
+        px(20 + rnd(i) * 400 + off, y, 14 + rnd(i + 3) * 20, 1, "rgba(200,230,255,.18)");
+      }
+    }
+  }
+
+  function drawSilhouettes(theme, seed) {
+    const r = (n) => rnd(seed + n);
+    if (theme === "town" || theme === "market") {
+      // roofline
+      for (let i = 0; i < 9; i++) {
+        const w = 34 + r(i) * 30, x = i * 52 + r(i + 9) * 8, h = 18 + r(i + 4) * 26;
+        px(x, 92 - h, w, h, i % 2 ? "#1b1a1c" : "#222024");
+        ctx.fillStyle = "#16151a"; ctx.beginPath(); ctx.moveTo(x - 4, 92 - h); ctx.lineTo(x + w / 2, 92 - h - 12); ctx.lineTo(x + w + 4, 92 - h); ctx.fill();
+        // lit window
+        if (r(i + 20) > 0.4) px(x + w * 0.3, 92 - h + 8, 4, 5, "#e7b24a");
+      }
+      // smoke
+      for (let i = 0; i < 5; i++) px(60 + i * 90 + Math.sin(frame * 0.02 + i) * 4, 30 - (i % 3) * 4, 3, 3, "rgba(180,180,190,.18)");
+    } else if (theme === "forest") {
+      for (let i = 0; i < 13; i++) {
+        const x = i * 40 + r(i) * 16, th = 60 + r(i + 5) * 30, tw = 6 + r(i + 2) * 5;
+        px(x, 92 - th, tw, th, "#1a130d");
+        // canopy
+        ctx.fillStyle = "#16281a"; ctx.beginPath(); ctx.arc(x + tw / 2, 92 - th, 18 + r(i + 7) * 10, 0, 7); ctx.fill();
+        ctx.fillStyle = "#1e3a22"; ctx.beginPath(); ctx.arc(x + tw / 2 - 4, 92 - th - 4, 12 + r(i + 8) * 8, 0, 7); ctx.fill();
+        // light shafts
+        if (i % 3 === 0) { ctx.fillStyle = "rgba(230,220,150,.05)"; ctx.beginPath(); ctx.moveTo(x, 10); ctx.lineTo(x + 26, 10); ctx.lineTo(x + 60, 120); ctx.lineTo(x + 20, 120); ctx.fill(); }
+      }
+    } else if (theme === "mountain") {
+      for (let i = 0; i < 5; i++) {
+        const x = i * 110 - 30, peak = 20 + r(i) * 30, w = 130;
+        ctx.fillStyle = i % 2 ? "#2c3038" : "#22252c";
+        ctx.beginPath(); ctx.moveTo(x, 92); ctx.lineTo(x + w / 2, peak); ctx.lineTo(x + w, 92); ctx.fill();
+        ctx.fillStyle = "rgba(220,225,235,.35)";
+        ctx.beginPath(); ctx.moveTo(x + w / 2, peak); ctx.lineTo(x + w / 2 - 12, peak + 16); ctx.lineTo(x + w / 2 - 3, peak + 11); ctx.lineTo(x + w / 2 + 4, peak + 17); ctx.lineTo(x + w / 2 + 12, peak + 16); ctx.fill();
+      }
+      // ash flecks
+      for (let i = 0; i < 24; i++) px((r(i + 30) * W + frame * 0.15 * (1 + r(i))) % W, (r(i + 40) * 140 + frame * 0.3) % 140, 1, 1, "rgba(200,200,200,.25)");
+    } else if (theme === "lake") {
+      for (let i = 0; i < 6; i++) {
+        const x = i * 100, h = 22 + r(i) * 14;
+        px(x, 92 - h, 90, h, "#1a232e");
+        ctx.fillStyle = "#141b24"; ctx.beginPath(); ctx.moveTo(x, 92 - h); ctx.lineTo(x + 45, 92 - h - 12); ctx.lineTo(x + 90, 92 - h); ctx.fill();
+      }
+      // jetty
+      px(300, 104, 70, 4, "#3a2e20"); px(306, 108, 4, 18, "#241c12"); px(356, 108, 4, 18, "#241c12");
+      // boat
+      ctx.fillStyle = "#2b231a"; ctx.beginPath(); ctx.moveTo(200, 118); ctx.lineTo(240, 118); ctx.lineTo(232, 126); ctx.lineTo(208, 126); ctx.fill();
+      px(219, 96, 2, 22, "#3a2e20"); ctx.fillStyle = "#5a544a"; ctx.beginPath(); ctx.moveTo(221, 98); ctx.lineTo(236, 116); ctx.lineTo(221, 116); ctx.fill();
+    } else if (theme === "moor" || theme === "hills") {
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i % 2 ? "#22281f" : "#1c221a";
+        ctx.beginPath(); ctx.ellipse(80 + i * 140, 96, 120, 26 + r(i) * 10, 0, Math.PI, 0); ctx.fill();
+      }
+      for (let i = 0; i < 5; i++) { const x = 50 + i * 95 + r(i) * 20; px(x, 78 + r(i + 2) * 10, 7, 26, "#3a3830"); px(x - 2, 76 + r(i + 2) * 10, 11, 4, "#4a4840"); }
+    } else if (theme === "flats") {
+      for (let i = 0; i < 5; i++) px(0, 96 + i * 12, W, 1, "rgba(255,255,255,.12)");
+      for (let i = 0; i < 6; i++) { ctx.fillStyle = "rgba(60,60,60,.25)"; ctx.beginPath(); ctx.moveTo(40 + i * 80, 92); ctx.lineTo(46 + i * 80, 74 - r(i) * 8); ctx.lineTo(52 + i * 80, 92); ctx.fill(); }
+    } else if (theme === "marsh") {
+      for (let i = 0; i < 16; i++) {
+        const x = i * 31 + r(i) * 12, h = 12 + r(i + 3) * 16;
+        for (let k = 0; k < 4; k++) px(x + k * 2, 92 - h, 1, h, "#2c3a26");
+      }
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = "rgba(160,200,170,.10)"; ctx.beginPath(); ctx.ellipse(80 + i * 160 + Math.sin(frame * 0.01 + i) * 14, 80, 90, 16, 0, 0, 7); ctx.fill(); }
+      // wisps
+      for (let i = 0; i < 3; i++) px(100 + i * 120 + Math.sin(frame * 0.03 + i * 2) * 20, 60 + Math.cos(frame * 0.02 + i) * 10, 3, 3, "#b9e8a0");
+    } else if (theme === "docks") {
+      for (let i = 0; i < 8; i++) px(0, 100 + i * 8, W, 3, i % 2 ? "#3a2f22" : "#2e2519");
+      for (let i = 0; i < 6; i++) px(i * 90, 100, 4, 20, "#231c12");
+      ctx.fillStyle = "#241d14"; ctx.beginPath(); ctx.moveTo(330, 112); ctx.lineTo(410, 112); ctx.lineTo(398, 124); ctx.lineTo(342, 124); ctx.fill();
+      px(368, 88, 2, 24, "#3a2e20");
+    } else if (theme === "tower") {
+      px(200, 10, 80, 82, "#2e2e30"); px(196, 6, 88, 8, "#3a3a3c");
+      for (let i = 0; i < 4; i++) { px(204 + i * 20, 0, 10, 8, "#2e2e30"); }
+      px(226, 34, 10, 18, "#0c0b0a"); px(264, 30, 8, 12, "#0c0b0a");
+      px(200, 60, 80, 1, "rgba(0,0,0,.4)");
+    } else if (theme === "road") {
+      px(0, 80, W, 14, "#14181c");
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = "#141c14"; ctx.beginPath(); ctx.arc(40 + i * 125, 84, 22, 0, 7); ctx.fill(); }
+      // signpost
+      px(392, 52, 4, 42, "#2a2118"); px(370, 54, 50, 10, "#4a3a24"); px(372, 56, 42, 2, "#2a2118");
+    }
+  }
+
+  function drawIndoor(theme, seed, room) {
+    const dark = theme === "dungeon" ? ["#141317", "#1e1c22", "#0b0a0d"] : theme === "tavern" ? ["#2a2016", "#3a2c1c", "#140f0a"] : ["#232228", "#2e2c34", "#121116"];
+    ctx.fillStyle = dark[2]; ctx.fillRect(0, 0, W, H);
+    // floor
+    const fg = ctx.createLinearGradient(0, 96, 0, H); fg.addColorStop(0, dark[1]); fg.addColorStop(1, dark[2]);
+    ctx.fillStyle = fg; ctx.beginPath(); ctx.moveTo(0, H); ctx.lineTo(150, 96); ctx.lineTo(330, 96); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    // ceiling
+    ctx.fillStyle = "#0a090c"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(150, 36); ctx.lineTo(330, 36); ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
+    // back wall
+    const bw = ctx.createLinearGradient(0, 36, 0, 96); bw.addColorStop(0, dark[0]); bw.addColorStop(1, dark[1]);
+    ctx.fillStyle = bw; ctx.fillRect(150, 36, 180, 60);
+    // side walls
+    ctx.fillStyle = dark[0];
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(150, 36); ctx.lineTo(150, 96); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(330, 36); ctx.lineTo(330, 96); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    // bricks
+    ctx.strokeStyle = "rgba(0,0,0,.35)";
+    for (let i = 0; i < 6; i++) { const y = 42 + i * 9; ctx.beginPath(); ctx.moveTo(152, y); ctx.lineTo(328, y); ctx.stroke(); }
+    for (let i = 0; i < 5; i++) { const x = 162 + i * 34; ctx.beginPath(); ctx.moveTo(x, 38); ctx.lineTo(x, 94); ctx.stroke(); }
+    // torch sconces
+    for (const x of [170, 310]) {
+      px(x - 1, 58, 3, 10, "#3a2a18");
+      const fl = Math.sin(frame * 0.3 + x) * 2;
+      px(x - 2, 52 + fl * 0.4, 5, 6, "#e08a2a"); px(x - 1, 50 + fl * 0.5, 3, 4, "#ffd070");
+      const glow = ctx.createRadialGradient(x, 58, 2, x, 58, 46);
+      glow.addColorStop(0, "rgba(255,180,80,.22)"); glow.addColorStop(1, "rgba(255,180,80,0)");
+      ctx.fillStyle = glow; ctx.fillRect(x - 50, 8, 100, 100);
+    }
+  }
+
+  function drawExits(room) {
+    hotspots = [];
+    const exits = room.exits || [];
+    const dirPos = {
+      north: [240, 40, 44, 26, "up"], south: [240, 138, 60, 18, "down"], east: [430, 76, 44, 24, "right"], west: [10, 76, 44, 24, "left"],
+      up: [196, 52, 40, 16, "up"], down: [244, 52, 40, 16, "down"]
+    };
+    const named = exits.filter(e => !dirPos[e.dir]);
+    for (const e of exits) {
+      let x, y, w, h;
+      if (dirPos[e.dir]) { [x, y, w, h] = dirPos[e.dir]; }
+      else continue;
+      // archway
+      const ax = x + w / 2 - 10, ay = y;
+      px(ax, ay, 20, h, "rgba(0,0,0,.55)");
+      ctx.fillStyle = "#0a0908"; ctx.beginPath(); ctx.moveTo(ax, ay + h); ctx.lineTo(ax, ay + 6); ctx.arc(ax + 10, ay + 6, 10, Math.PI, 0); ctx.lineTo(ax + 20, ay + h); ctx.fill();
+      const arrow = e.dir === "north" ? "▲" : e.dir === "south" ? "▼" : e.dir === "east" ? "▶" : "◀";
+      txt(`${arrow} ${e.dir}`, x + w / 2, e.dir === "south" ? y + h + 8 : y - 2, "#e8cf8a", 9, "center");
+      hotspots.push({ x, y: y - 4, w, h: h + 12, dir: e.dir });
+    }
+    // named exits as doors along the floor
+    named.forEach((e, i) => {
+      const x = 120 + i * 78, y = 112;
+      px(x, y, 34, 26, "#1a140e"); px(x + 3, y + 3, 28, 20, "#0a0806"); px(x + 30, y + 14, 2, 2, "#d9a62e");
+      txt(e.dir, x + 17, y - 3, "#e8cf8a", 9, "center");
+      hotspots.push({ x, y: y - 6, w: 34, h: 32, dir: e.dir });
+    });
+  }
+
+  function drawItemSprite(id, x, y) {
+    const flick = Math.sin(frame * 0.3 + x) * 1.2;
+    const S = (dx, dy, w, h, c) => px(x + dx, y + dy, w, h, c);
+    if (id.includes("torch")) { S(2, 0, 2, 9, "#6a4a26"); S(1, -3 + flick * .4, 4, 4, "#e08a2a"); S(2, -5 + flick * .5, 2, 3, "#ffd070"); }
+    else if (id.includes("sword")) { S(3, -8, 2, 11, "#b9c2cc"); S(0, 2, 8, 2, "#8a6a2a"); S(3, 4, 2, 4, "#4a3a22"); }
+    else if (id.includes("dagger")) { S(3, -4, 2, 6, "#aab4be"); S(1, 2, 6, 1, "#8a6a2a"); S(3, 3, 2, 3, "#4a3a22"); }
+    else if (id.includes("key")) { S(1, -4, 5, 5, "#d9a62e"); S(3, 1, 1, 6, "#d9a62e"); S(4, 4, 2, 1, "#d9a62e"); S(2, -2, 1, 1, "#0a0806"); }
+    else if (id.includes("loaf")) { S(0, 0, 8, 5, "#a8763a"); S(1, -1, 6, 2, "#c08a44"); }
+    else if (id.includes("tankard")) { S(1, -3, 5, 7, "#9aa1a8"); S(6, -1, 2, 4, "#7a8088"); S(2, -4, 3, 1, "#c9ced4"); }
+    else if (id.includes("crown")) { S(0, -1, 9, 4, "#d9a62e"); S(0, -4, 2, 3, "#d9a62e"); S(3, -5, 2, 4, "#d9a62e"); S(7, -4, 2, 3, "#d9a62e"); S(4, 0, 2, 2, "#9cc2e6"); }
+    else if (id.includes("compass")) { S(1, -1, 7, 7, "#b08a3a"); S(2, 0, 5, 5, "#e8d9b0"); S(4, -3, 1, 7, "#8a2f22"); S(1, 2, 7, 1, "#8a2f22"); }
+    else if (id.includes("staff")) { S(3, -14, 2, 18, "#6a4a26"); S(2, -16, 4, 3, "#4a3418"); }
+    else if (id.includes("crystal")) { S(2, -6, 4, 8, "#d9e6f0"); S(3, -8, 2, 2, "#ffffff"); S(3, -2, 2, 4, "#9cc2e6"); }
+    else if (id.includes("lily")) { S(3, -2, 1, 7, "#3a6a32"); S(1, -5, 5, 4, "#e9f2e0"); S(3, -4, 1, 2, "#c9e08a"); }
+    else if (id.includes("ore")) { S(0, -4, 9, 8, "#5a3a2a"); S(2, -6, 4, 3, "#7a5a3a"); S(5, -3, 2, 2, "#c08a44"); }
+    else if (id.includes("bone")) { S(0, -2, 9, 2, "#d8d2c0"); S(0, -4, 2, 2, "#d8d2c0"); S(7, -4, 2, 2, "#d8d2c0"); }
+    else if (id.includes("net")) { for (let i = 0; i < 4; i++) { S(i * 2, -4, 1, 9, "#a8905a"); S(0, -4 + i * 2, 8, 1, "#a8905a"); } }
+    else if (id.includes("waterskin")) { S(1, -4, 6, 8, "#7a5a3a"); S(3, -6, 2, 2, "#5a4028"); S(2, -1, 4, 1, "#4a3418"); }
+    else if (id.includes("rope")) { S(0, -5, 8, 8, "#b09060"); S(2, -3, 4, 4, "#3a2f22"); }
+    else { S(0, -5, 9, 8, "#5a4a34"); S(1, -6, 7, 2, "#7a6644"); S(4, -3, 1, 2, "#d9a62e"); }
+  }
+
+  function drawFigure(x, y, kind, label, isSelf) {
+    const coat = kind === "agent" ? "#3a3a2a" : "#26303e";
+    const coat2 = kind === "agent" ? "#5a5230" : "#3a4a60";
+    px(x - 4, y - 12, 8, 12, coat);
+    px(x - 3, y - 12, 6, 4, coat2);
+    px(x - 2, y - 16, 4, 4, "#1a1510");
+    if (kind === "agent") { px(x - 2, y - 15, 1, 1, "#ffd070"); px(x + 1, y - 15, 1, 1, "#ffd070"); }
+    else { px(x - 2, y - 15, 1, 1, "#dfe8f0"); px(x + 1, y - 15, 1, 1, "#dfe8f0"); }
+    if (isSelf) px(x - 5, y - 1, 10, 1, "#d9a62e");
+    txt(label, x, y - 19, kind === "agent" ? "#e8b84a" : "#9cc2e6", 9, "center");
+  }
+
+  function drawRoom() {
+    const room = state && state.room;
+    if (!room) {
+      ctx.fillStyle = "#070605"; ctx.fillRect(0, 0, W, H);
+      txt("awaiting the world…", W / 2, H / 2, "#6f6347", 12, "center");
+      return;
+    }
+    const theme = THEMES[room.id] || "town";
+    const seed = hash(room.id);
+    if (OUTDOOR.has(theme)) { drawBg(theme); drawSilhouettes(theme, seed, room); drawGround(theme, seed); }
+    else { drawIndoor(theme, seed, room); }
+    drawExits(room);
+
+    // items on the floor (back to front)
+    const its = (room.items || []).slice().sort((a, b) => a.y - b.y);
+    for (const it of its) {
+      const sx = 240 + (it.x - room.w / 2) * (300 / Math.max(room.w, 30));
+      const sy = 108 + (it.y / room.d) * 44;
+      drawItemSprite(it.id, sx, sy);
+      txt(it.name.replace(/^an? /, ""), sx + 5, sy + 10, "#d8c79a", 8, "center");
+      hotspots.push({ x: sx - 8, y: sy - 12, w: 26, h: 26, cmd: `get ${it.name}` });
+    }
+    // figures
+    const ps = (room.players || []).slice().sort((a, b) => a.y - b.y);
+    for (const p of ps) {
+      const sx = 240 + (p.x - room.w / 2) * (300 / Math.max(room.w, 30));
+      const sy = 104 + (p.y / room.d) * 42;
+      drawFigure(sx, sy, p.kind, p.name, false);
+    }
+    if (state && state.you) {
+      drawFigure(240, 150, state.you.kind, `${state.you.name} (you)`, true);
+    }
+    // location tag
+    txt(room.name, 8, 14, "#d9a62e", 12, "left", "Cinzel, Georgia, serif");
+    if (room.players && room.players.length) txt(`${room.players.length} here`, 8, 26, "#9cc2e6", 9);
+  }
+
+  function loop() {
+    frame++;
+    drawRoom();
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  cv.addEventListener("click", (e) => {
+    const r = cv.getBoundingClientRect();
+    const x = (e.clientX - r.left) * (W / r.width);
+    const y = (e.clientY - r.top) * (H / r.height);
+    for (let i = hotspots.length - 1; i >= 0; i--) {
+      const h = hotspots[i];
+      if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) {
+        send(h.cmd || `go ${h.dir}`);
+        return;
+      }
+    }
+  });
+
+  // ------------------------------------------------------------ ui
+  function addLine(text, cls = "") {
+    const el = document.createElement("div");
+    el.className = "line " + cls;
+    el.textContent = text;
+    const log = $("#log");
+    log.appendChild(el);
+    while (log.children.length > 220) log.removeChild(log.firstChild);
+    log.scrollTop = log.scrollHeight;
+  }
+  function setConn(text, cls) { const c = $("#conn"); c.textContent = text; c.className = cls; }
+  function roomName(id) { if (!mapData) return id; const c = mapData.cells.find(c => c.id === id); return c ? c.name : id; }
+
+  function renderPanels() {
+    if (!state) return;
+    const y = state.you, r = state.room;
+    $("#roomname").textContent = r.name;
+    $("#whoami").textContent = `${y.name} · ${y.kind}`;
+    $("#hptext").textContent = y.hp;
+    $("#hpfill").style.width = Math.max(0, Math.min(100, y.hp)) + "%";
+    const inv = $("#inv"); inv.innerHTML = "";
+    if (!state.inventory.length) inv.innerHTML = '<li class="empty">nothing</li>';
+    for (const it of state.inventory) { const li = document.createElement("li"); li.textContent = it.name; inv.appendChild(li); }
+    const here = $("#here"); here.innerHTML = "";
+    if (!r.players || !r.players.length) here.innerHTML = '<li class="empty">no one</li>';
+    for (const p of (r.players || [])) {
+      const li = document.createElement("li"); li.className = p.kind;
+      const n = document.createElement("span"); n.className = "n"; n.textContent = p.name;
+      const k = document.createElement("span"); k.className = "k"; k.textContent = ` [${p.kind}]`;
+      li.append(n, k); here.appendChild(li);
+    }
+    const who = $("#who"); who.innerHTML = "";
+    for (const p of state.who) {
+      const li = document.createElement("li"); li.className = p.kind;
+      const n = document.createElement("span"); n.className = "n"; n.textContent = p.name;
+      const k = document.createElement("span"); k.className = "k"; k.textContent = ` [${p.kind}] ${p.room_name || roomName(p.room)}`;
+      li.append(n, k); who.appendChild(li);
+    }
+    renderMap();
+  }
+
+  function renderMap() {
+    const grid = $("#mapgrid");
+    if (!mapData) { grid.innerHTML = ""; return; }
+    grid.innerHTML = "";
+    const cur = state && state.room ? state.room.cell : null;
+    for (let y = 0; y < mapData.height; y++) {
+      for (let x = 0; x < mapData.width; x++) {
+        const cell = mapData.cells.find(c => c.x === x && c.y === y);
+        const d = document.createElement("div");
+        d.className = "mcell" + (cur && cur[0] === x && cur[1] === y ? " here" : "") + (cell ? "" : " empty");
+        d.textContent = cell ? cell.name : "·";
+        grid.appendChild(d);
+      }
+    }
+  }
+
+  function handle(m) {
+    switch (m.type) {
+      case "text":
+        addLine(m.text, m.cls || "");
+        if (m.cls === "error" && m.text.includes("already in the world")) {
+          if (retryHello < 4) {
+            retryHello++;
+            setTimeout(() => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "hello", name, kind: "human" })); }, 1500);
+          } else {
+            const n = prompt("That name is taken. Pick another:", name);
+            if (n) { name = n.trim().slice(0, 20) || "Wanderer"; localStorage.setItem("vale-name", name); retryHello = 0; ws.send(JSON.stringify({ type: "hello", name, kind: "human" })); }
+          }
+        }
+        break;
+      case "welcome":
+        name = m.name; joined = true; retryHello = 0;
+        day = m.day; clockStr = m.time; tickNo = m.tick;
+        setConn("connected", "on");
+        break;
+      case "map": mapData = m; renderMap(); break;
+      case "state": state = m; renderPanels(); break;
+      case "tick": tickNo = m.tick; day = m.day; clockStr = m.time; $("#clock").textContent = `Day ${day} · ${clockStr}`; break;
+    }
+  }
+
+  // ------------------------------------------------------------ connection
+  function serverUrl() {
+    let u = ($("#t-server").value || "").trim();
+    if (!u) {
+      if (location.protocol === "https:") return "";
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      return `${proto}//${location.host || "localhost:4000"}/ws`;
+    }
+    if (u.startsWith("http://")) u = "ws://" + u.slice(7);
+    if (u.startsWith("https://")) u = "wss://" + u.slice(8);
+    if (!u.endsWith("/ws")) u = u.replace(/\/+$/, "") + "/ws";
+    return u;
+  }
+
+  function connect() {
+    clearTimeout(reconnectTimer);
+    const url = serverUrl();
+    if (!url) {
+      addLine("No server set. Reload and enter a wss:// server URL (e.g. your Cloudflare tunnel).", "error");
+      setConn("no server", "off");
+      return;
+    }
+    setConn("connecting…", "off");
+    ws = new WebSocket(url);
+    ws.onopen = () => { ws.send(JSON.stringify({ type: "hello", name, kind: "human" })); };
+    ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch { return; } handle(m); };
+    ws.onclose = () => {
+      joined = false;
+      setConn("disconnected — retrying", "off");
+      reconnectTimer = setTimeout(connect, 2500);
+    };
+    ws.onerror = () => {};
+  }
+
+  function send(text) {
+    text = (text || "").trim();
+    if (!text) return;
+    if (!ws || ws.readyState !== 1) { addLine("Not connected.", "error"); return; }
+    addLine("> " + text, "echo");
+    history.push(text); hi = history.length;
+    ws.send(JSON.stringify({ type: "cmd", text }));
+  }
+
+  // ------------------------------------------------------------ bar
+  const BAR = [
+    ["Look", "look"], ["N", "go north"], ["E", "go east"], ["S", "go south"], ["W", "go west"],
+    ["Up", "go up"], ["Down", "go down"], ["Get", "get "], ["Drop", "drop "], ["Say", "say "],
+    ["Inv", "inventory"], ["Map", ""], ["Who", "who"], ["Help", "help"]
+  ];
+  const bar = $("#bar");
+  for (const [label, cmd] of BAR) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.addEventListener("click", () => {
+      if (label === "Map") { toggleMap(); return; }
+      if (cmd.endsWith(" ")) { focusInput(cmd); return; }
+      send(cmd);
+      focusInput("");
+    });
+    bar.appendChild(b);
+  }
+  function focusInput(prefix) {
+    const c = $("#cmd");
+    c.focus();
+    if (prefix) c.value = prefix;
+  }
+  function toggleMap() { $("#mapov").classList.toggle("show"); }
+
+  // ------------------------------------------------------------ title + keys
+  const savedName = localStorage.getItem("vale-name") || "";
+  const savedServer = localStorage.getItem("vale-server") || "";
+  $("#t-name").value = savedName;
+  $("#t-server").value = savedServer || (location.protocol === "https:" ? "" : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  if (!savedServer && location.protocol === "https:") $("#t-server").placeholder = "wss://your-tunnel.trycloudflare.com/ws";
+
+  function enter() {
+    name = ($("#t-name").value || "").trim().slice(0, 20) || "Wanderer";
+    const srv = ($("#t-server").value || "").trim();
+    localStorage.setItem("vale-name", name);
+    localStorage.setItem("vale-server", srv);
+    $("#title").style.display = "none";
+    $("#cmd").disabled = false;
+    $("#cmd").focus();
+    addLine("The road to Eldermere is quiet. Type 'help' for commands.", "info");
+    connect();
+  }
+  $("#t-go").addEventListener("click", enter);
+  for (const id of ["#t-name", "#t-server"]) {
+    $(id).addEventListener("keydown", (e) => { if (e.key === "Enter") enter(); });
+  }
+
+  const cmd = $("#cmd");
+  cmd.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); const v = cmd.value; cmd.value = ""; send(v); }
+    else if (e.key === "ArrowUp") { if (hi > 0) { hi--; cmd.value = history[hi] || ""; e.preventDefault(); } }
+    else if (e.key === "ArrowDown") { if (hi < history.length - 1) { hi++; cmd.value = history[hi] || ""; } else { hi = history.length; cmd.value = ""; } e.preventDefault(); }
+    else if (e.key === "Escape") { $("#mapov").classList.remove("show"); }
+  });
+  document.addEventListener("keydown", (e) => {
+    if ($("#title").style.display !== "none") return;
+    if (document.activeElement !== cmd && e.key.length === 1 && e.key !== "m" && e.key !== "M") { cmd.focus(); }
+    if ((e.key === "m" || e.key === "M") && document.activeElement !== cmd) { toggleMap(); }
+    if (e.key === "Escape") { $("#mapov").classList.remove("show"); }
+  });
+  $("#mapov").addEventListener("click", (e) => { if (e.target.id === "mapov") $("#mapov").classList.remove("show"); });
+})();
+</script>
+</body>
+</html>
