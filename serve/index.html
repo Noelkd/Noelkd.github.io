@@ -633,7 +633,7 @@
 
   // ------------------------------------------------------------ title + keys
   const qs = new URLSearchParams(location.search);
-  const savedName = localStorage.getItem("vale-name") || qs.get("name") || "";
+  const savedName = qs.get("name") || localStorage.getItem("vale-name") || "";
   const savedServer = qs.get("server") || localStorage.getItem("vale-server") || "";
   $("#t-name").value = savedName;
   $("#t-server").value = savedServer || (location.protocol === "https:" ? "" : `ws://${location.host || "localhost:4000"}/ws`);
